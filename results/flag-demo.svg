@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 496" width="760" height="496" role="img" aria-labelledby="t d">
 <title id="t">Speedup with ARROW_NATIVE_RESULT_SET on</title>
-<desc id="d">Speedup of the Arrow path over the row path, from 1.1x for SQL Lab at 10k rows to 4.8x for Postgres at 1M rows. Output was identical on both paths.</desc>
+<desc id="d">Speedup of the Arrow path over the row path, from 1.2x for SQL Lab at 10k rows to 5.4x for charts on DuckDB at 1M rows. Output was identical on both paths.</desc>
 <style>
 text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #191919; }
 .h { font-size: 18px; font-weight: 600; } .sub { font-size: 13px; fill: #666666; }
@@ -12,47 +12,49 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Ar
 <text x="24" y="56" class="sub">Arrow path vs row path, median of 3 runs. Output was identical on both paths in every case.</text>
 <line x1="130.0" y1="88" x2="130.0" y2="418" stroke="#e6e6e6" stroke-width="1"/>
 <text x="130.0" y="436" class="a" text-anchor="middle">0×</text>
-<line x1="242.0" y1="88" x2="242.0" y2="418" stroke="#999999" stroke-width="1" stroke-dasharray="4 3"/>
-<text x="242.0" y="436" class="a" text-anchor="middle">1×</text>
-<line x1="354.0" y1="88" x2="354.0" y2="418" stroke="#e6e6e6" stroke-width="1"/>
-<text x="354.0" y="436" class="a" text-anchor="middle">2×</text>
-<line x1="466.0" y1="88" x2="466.0" y2="418" stroke="#e6e6e6" stroke-width="1"/>
-<text x="466.0" y="436" class="a" text-anchor="middle">3×</text>
-<line x1="578.0" y1="88" x2="578.0" y2="418" stroke="#e6e6e6" stroke-width="1"/>
-<text x="578.0" y="436" class="a" text-anchor="middle">4×</text>
+<line x1="223.33333333333331" y1="88" x2="223.33333333333331" y2="418" stroke="#999999" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="223.33333333333331" y="436" class="a" text-anchor="middle">1×</text>
+<line x1="316.66666666666663" y1="88" x2="316.66666666666663" y2="418" stroke="#e6e6e6" stroke-width="1"/>
+<text x="316.66666666666663" y="436" class="a" text-anchor="middle">2×</text>
+<line x1="410.0" y1="88" x2="410.0" y2="418" stroke="#e6e6e6" stroke-width="1"/>
+<text x="410.0" y="436" class="a" text-anchor="middle">3×</text>
+<line x1="503.3333333333333" y1="88" x2="503.3333333333333" y2="418" stroke="#e6e6e6" stroke-width="1"/>
+<text x="503.3333333333333" y="436" class="a" text-anchor="middle">4×</text>
+<line x1="596.6666666666667" y1="88" x2="596.6666666666667" y2="418" stroke="#e6e6e6" stroke-width="1"/>
+<text x="596.6666666666667" y="436" class="a" text-anchor="middle">5×</text>
 <line x1="690.0" y1="88" x2="690.0" y2="418" stroke="#e6e6e6" stroke-width="1"/>
-<text x="690.0" y="436" class="a" text-anchor="middle">5×</text>
-<text x="248.0" y="84" class="a">no change</text>
+<text x="690.0" y="436" class="a" text-anchor="middle">6×</text>
+<text x="229.33333333333331" y="84" class="a">no change</text>
 <rect x="20" y="94" width="247.6" height="20" fill="#ffffff"/>
 <text x="24" y="110" class="g">DuckDB, charts: Database.get_df</text>
 <text x="118" y="133" class="s" text-anchor="end">10k rows</text>
-<path d="M130,118 h186.39999999999998 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-186.39999999999998 z" fill="#257de0"><title>DuckDB, charts: Database.get_df, 10k rows: 1.7x</title></path>
-<text x="328.4" y="133" class="v">1.7×</text>
+<path d="M130,118 h154.66666666666663 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-154.66666666666663 z" fill="#257de0"><title>DuckDB, charts: Database.get_df, 10k rows: 1.7x</title></path>
+<text x="296.66666666666663" y="133" class="v">1.7×</text>
 <text x="118" y="161" class="s" text-anchor="end">100k rows</text>
-<path d="M130,146 h287.2 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-287.2 z" fill="#257de0"><title>DuckDB, charts: Database.get_df, 100k rows: 2.6x</title></path>
-<text x="429.2" y="161" class="v">2.6×</text>
+<path d="M130,146 h276.0 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-276.0 z" fill="#257de0"><title>DuckDB, charts: Database.get_df, 100k rows: 3.0x</title></path>
+<text x="418.0" y="161" class="v">3.0×</text>
 <text x="118" y="189" class="s" text-anchor="end">1M rows</text>
-<path d="M130,174 h477.5999999999999 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-477.5999999999999 z" fill="#257de0"><title>DuckDB, charts: Database.get_df, 1M rows: 4.3x</title></path>
-<text x="619.5999999999999" y="189" class="v">4.3×</text>
+<path d="M130,174 h500.0 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-500.0 z" fill="#257de0"><title>DuckDB, charts: Database.get_df, 1M rows: 5.4x</title></path>
+<text x="642.0" y="189" class="v">5.4×</text>
 <rect x="20" y="214" width="255.2" height="20" fill="#ffffff"/>
 <text x="24" y="230" class="g">DuckDB, SQL Lab API (incl. JSON)</text>
 <text x="118" y="253" class="s" text-anchor="end">10k rows</text>
-<path d="M130,238 h119.20000000000002 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-119.20000000000002 z" fill="#257de0"><title>DuckDB, SQL Lab API (incl. JSON), 10k rows: 1.1x</title></path>
-<text x="261.20000000000005" y="253" class="v">1.1×</text>
+<path d="M130,238 h108.0 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-108.0 z" fill="#257de0"><title>DuckDB, SQL Lab API (incl. JSON), 10k rows: 1.2x</title></path>
+<text x="250.0" y="253" class="v">1.2×</text>
 <text x="118" y="281" class="s" text-anchor="end">100k rows</text>
-<path d="M130,266 h130.39999999999998 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-130.39999999999998 z" fill="#257de0"><title>DuckDB, SQL Lab API (incl. JSON), 100k rows: 1.2x</title></path>
-<text x="272.4" y="281" class="v">1.2×</text>
+<path d="M130,266 h136.0 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-136.0 z" fill="#257de0"><title>DuckDB, SQL Lab API (incl. JSON), 100k rows: 1.5x</title></path>
+<text x="278.0" y="281" class="v">1.5×</text>
 <rect x="20" y="306" width="262.79999999999995" height="20" fill="#ffffff"/>
 <text x="24" y="322" class="g">Postgres ingest: psycopg2 vs ADBC</text>
 <text x="118" y="345" class="s" text-anchor="end">10k rows</text>
-<path d="M130,330 h231.20000000000005 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-231.20000000000005 z" fill="#257de0"><title>Postgres ingest: psycopg2 vs ADBC, 10k rows: 2.1x</title></path>
-<text x="373.20000000000005" y="345" class="v">2.1×</text>
+<path d="M130,330 h164.0 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-164.0 z" fill="#257de0"><title>Postgres ingest: psycopg2 vs ADBC, 10k rows: 1.8x</title></path>
+<text x="306.0" y="345" class="v">1.8×</text>
 <text x="118" y="373" class="s" text-anchor="end">100k rows</text>
-<path d="M130,358 h231.20000000000005 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-231.20000000000005 z" fill="#257de0"><title>Postgres ingest: psycopg2 vs ADBC, 100k rows: 2.1x</title></path>
-<text x="373.20000000000005" y="373" class="v">2.1×</text>
+<path d="M130,358 h182.66666666666663 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-182.66666666666663 z" fill="#257de0"><title>Postgres ingest: psycopg2 vs ADBC, 100k rows: 2.0x</title></path>
+<text x="324.66666666666663" y="373" class="v">2.0×</text>
 <text x="118" y="401" class="s" text-anchor="end">1M rows</text>
-<path d="M130,386 h533.6 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-533.6 z" fill="#257de0"><title>Postgres ingest: psycopg2 vs ADBC, 1M rows: 4.8x</title></path>
-<text x="675.6" y="401" class="v">4.8×</text>
+<path d="M130,386 h238.66666666666669 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-238.66666666666669 z" fill="#257de0"><title>Postgres ingest: psycopg2 vs ADBC, 1M rows: 2.6x</title></path>
+<text x="380.6666666666667" y="401" class="v">2.6×</text>
 <text x="130" y="456" class="a" text-anchor="start">times faster than the row path</text>
-<text x="24" y="484" class="n">apache/superset#46353 at f69fb4da, DuckDB 2.0.1 and Postgres 17 in Docker, 2026-12-04. Source: results/flag-demo-2026-12-04.txt</text>
+<text x="24" y="484" class="n">apache/superset#46353 at f68938d0, DuckDB 2.0.1 and Postgres 17 in Docker, 2026-12-23. Source: results/flag-demo-2026-12-23.txt</text>
 </svg>

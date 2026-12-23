@@ -14,7 +14,7 @@ Flight SQL server run in Docker; DuckDB is a file on disk.
 
 ## At a glance
 
-- **Current PR:** with the flag on, building a chart DataFrame from DuckDB is 4.3×
+- **Current PR:** with the flag on, building a chart DataFrame from DuckDB is 5.4×
   faster at 1M rows, with identical output. See [Current PR](#current-pr-apachesuperset46353).
 - **What changes:** `SupersetResultSet.from_arrow(table, db_engine_spec)` builds a result
   set straight from a `pyarrow.Table`. It is off by default (feature flag plus a
@@ -36,31 +36,41 @@ Flight SQL server run in Docker; DuckDB is a file on disk.
 Superset container built from the PR and times the same work with the
 `ARROW_NATIVE_RESULT_SET` flag off and on. Before timing, it checks that both
 paths return the same result; they did in every case. Raw output:
-[`results/flag-demo-2026-12-04.txt`](results/flag-demo-2026-12-04.txt).
+[`results/flag-demo-2026-12-23.txt`](results/flag-demo-2026-12-23.txt).
 
 | Path | Rows | Flag off | Flag on | Speedup |
 |---|---:|---:|---:|---:|
-| DuckDB, `Database.get_df` (charts) | 10,000 | 0.06 s | 0.04 s | 1.7× |
-| DuckDB, `Database.get_df` (charts) | 100,000 | 0.70 s | 0.27 s | 2.6× |
-| DuckDB, `Database.get_df` (charts) | 1,000,000 | 49.60 s | 11.43 s | 4.3× |
-| DuckDB, SQL Lab API, including JSON | 10,000 | 0.49 s | 0.43 s | 1.1× |
-| DuckDB, SQL Lab API, including JSON | 100,000 | 2.74 s | 2.36 s | 1.2× |
-| Postgres, psycopg2 rows vs ADBC + `from_arrow` | 10,000 | 0.05 s | 0.02 s | 2.1× |
-| Postgres, psycopg2 rows vs ADBC + `from_arrow` | 100,000 | 0.80 s | 0.39 s | 2.1× |
-| Postgres, psycopg2 rows vs ADBC + `from_arrow` | 1,000,000 | 36.80 s | 7.61 s | 4.8× |
+| DuckDB, `Database.get_df` (charts) | 10,000 | 0.09 s | 0.05 s | 1.7× |
+| DuckDB, `Database.get_df` (charts) | 100,000 | 0.42 s | 0.14 s | 3.0× |
+| DuckDB, `Database.get_df` (charts) | 1,000,000 | 7.13 s | 1.32 s | 5.4× |
+| DuckDB, SQL Lab API, including JSON | 10,000 | 0.20 s | 0.16 s | 1.2× |
+| DuckDB, SQL Lab API, including JSON | 100,000 | 1.27 s | 0.85 s | 1.5× |
+| Postgres, psycopg2 rows vs ADBC + `from_arrow` | 10,000 | 0.03 s | 0.01 s | 1.8× |
+| Postgres, psycopg2 rows vs ADBC + `from_arrow` | 100,000 | 0.31 s | 0.16 s | 2.0× |
+| Postgres, psycopg2 rows vs ADBC + `from_arrow` | 1,000,000 | 4.94 s | 1.92 s | 2.6× |
 
-Medians of 3 runs, 2026-12-04, PR commit `f69fb4da`; later PR commits rebase
-the same patch on newer master. DuckDB 2.0.1, adbc-driver-postgresql 1.13.0,
-Postgres 17, all in Superset's Docker light stack.
+Medians of 3 runs, 2026-12-23, PR commit `f68938d0`. DuckDB 2.0.1,
+adbc-driver-postgresql 1.13.0, Postgres 17, all in Superset's Docker light
+stack on a laptop.
+
+The same run, recorded in the terminal (real timings, played 4× faster):
+
+![Terminal recording of superset_flag_demo.py](results/flag-demo.gif)
 
 - **Charts** gain the most: `Database.get_df` builds the DataFrame charts use,
   and that is the step the Arrow path replaces.
-- **SQL Lab** gains little, because turning rows into JSON for the browser
-  dominates its time. That is the wire-format layer, out of scope for the
+- **SQL Lab** gains less, because turning rows into JSON for the browser takes
+  much of its time. That is the wire-format layer, out of scope for the
   first PR (see [Two layers](#two-layers)).
 - **Postgres** is a preview of the follow-up phase. #46353 only opts DuckDB in;
   the Postgres rows compare the two ingest paths directly, outside Superset's
   query flow.
+
+Speedups move between runs on a shared laptop. An earlier run on a busier
+machine, PR commit `f69fb4da`
+([`results/flag-demo-2026-12-04.txt`](results/flag-demo-2026-12-04.txt)),
+took longer in absolute terms and measured 4.3× for charts and 4.8× for
+Postgres at 1M rows. Every run returned identical output on both paths.
 
 These numbers measure Superset end to end and are not comparable with the
 prototype tables under [Results](#results), which time fetch, result set and
@@ -192,7 +202,7 @@ deterministically in each engine.
 | `docker-compose.yml`, `docker/flightsql/` | Postgres 17.6 and GizmoSQL 1.42.2. |
 | `justfile` | Setup, tests, bench, and render entry points. |
 | `scripts/superset_flag_demo.py` | Flag off vs on inside a Superset container from apache/superset#46353. |
-| `results/flag-demo-2026-12-04.txt`, `results/flag-demo.svg` | Its output and the chart above. |
+| `results/flag-demo-2026-12-23.txt`, `results/flag-demo.svg`, `results/flag-demo.gif` | Its output, the chart and the terminal recording. `results/flag-demo-2026-12-04.txt` is an earlier run. |
 | `results/` | Committed snapshots from the 2026-11-14 run, plus `pip-freeze.txt`. Older runs are in `results/archive/`. |
 | `docs/type-parity.md` | Observed type differences between the row and Arrow paths. |
 | `evidence/datafusion-extra/` | Does `apache-superset[datafusion]` resolve? (It did not when checked, on pin `a131fcb`.) Written by `just check-datafusion-extra`. |
