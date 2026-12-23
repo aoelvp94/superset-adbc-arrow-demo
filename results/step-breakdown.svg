@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 648" width="780" height="648" role="img" aria-labelledby="t d">
+<title id="t">Where the time goes, row path vs Arrow path</title>
+<desc id="d">Stacked time per step for building a DataFrame on the row path and the Arrow path, on DuckDB and Postgres at 100k and 1M rows. The Arrow path mostly removes the build-result-set step and shortens query and fetch; converting to a DataFrame costs about the same on both.</desc>
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #191919; }
+.h { font-size: 18px; font-weight: 600; } .sub { font-size: 13px; fill: #666666; }
+.g { font-size: 13px; font-weight: 600; } .s, .a { font-size: 12px; fill: #666666; }
+.v { font-size: 13px; font-weight: 600; } .n { font-size: 11px; fill: #666666; }
+</style>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="24" y="34" class="h">Where the time goes: row path vs Arrow path</text>
+<text x="24" y="56" class="sub">Median seconds per step, 3 runs. Each panel has its own scale. Output was identical on both paths.</text>
+<line x1="700.0" y1="522" x2="700.0" y2="584" stroke="#e6e6e6"/>
+<line x1="562.5" y1="522" x2="562.5" y2="584" stroke="#e6e6e6"/>
+<line x1="425.0" y1="522" x2="425.0" y2="584" stroke="#e6e6e6"/>
+<line x1="287.5" y1="522" x2="287.5" y2="584" stroke="#e6e6e6"/>
+<line x1="150.0" y1="522" x2="150.0" y2="584" stroke="#e6e6e6"/>
+<line x1="700.0" y1="398" x2="700.0" y2="460" stroke="#e6e6e6"/>
+<line x1="516.7" y1="398" x2="516.7" y2="460" stroke="#e6e6e6"/>
+<line x1="333.3" y1="398" x2="333.3" y2="460" stroke="#e6e6e6"/>
+<line x1="150.0" y1="398" x2="150.0" y2="460" stroke="#e6e6e6"/>
+<line x1="700.0" y1="274" x2="700.0" y2="336" stroke="#e6e6e6"/>
+<line x1="590.0" y1="274" x2="590.0" y2="336" stroke="#e6e6e6"/>
+<line x1="480.0" y1="274" x2="480.0" y2="336" stroke="#e6e6e6"/>
+<line x1="370.0" y1="274" x2="370.0" y2="336" stroke="#e6e6e6"/>
+<line x1="260.0" y1="274" x2="260.0" y2="336" stroke="#e6e6e6"/>
+<line x1="150.0" y1="274" x2="150.0" y2="336" stroke="#e6e6e6"/>
+<line x1="700.0" y1="150" x2="700.0" y2="212" stroke="#e6e6e6"/>
+<line x1="516.7" y1="150" x2="516.7" y2="212" stroke="#e6e6e6"/>
+<line x1="333.3" y1="150" x2="333.3" y2="212" stroke="#e6e6e6"/>
+<line x1="150.0" y1="150" x2="150.0" y2="212" stroke="#e6e6e6"/>
+<rect x="24" y="84" width="12" height="12" rx="2" fill="#257de0"/>
+<text x="42" y="95" class="s">query + fetch</text>
+<rect x="161.60000000000002" y="84" width="12" height="12" rx="2" fill="#f47230"/>
+<text x="179.60000000000002" y="95" class="s">build result set</text>
+<rect x="320.8" y="84" width="12" height="12" rx="2" fill="#00b894"/>
+<text x="338.8" y="95" class="s">to DataFrame</text>
+<rect x="451.20000000000005" y="84" width="12" height="12" rx="2" fill="#b3b3b3"/>
+<text x="469.20000000000005" y="95" class="s">other</text>
+<text x="24" y="142" class="g">DuckDB, chart DataFrame (Database.get_df), 1M rows</text>
+<text x="140" y="170" class="s" text-anchor="end">flag off (rows)</text>
+<rect x="150.0" y="154" width="165.6" height="22" fill="#257de0"><title>flag off (rows), query + fetch: 1.83 s</title></rect>
+<rect x="317.6" y="154" width="230.8" height="22" fill="#f47230"><title>flag off (rows), build result set: 2.54 s</title></rect>
+<rect x="550.4" y="154" width="85.4" height="22" fill="#00b894"><title>flag off (rows), to DataFrame: 0.95 s</title></rect>
+<rect x="637.8" y="154" width="30.2" height="22" fill="#b3b3b3"><title>flag off (rows), other: 0.33 s</title></rect>
+<text x="676.0" y="170" class="v">5.65 s</text>
+<text x="140" y="200" class="s" text-anchor="end">flag on (Arrow)</text>
+<rect x="150.0" y="184" width="22.8" height="22" fill="#257de0"><title>flag on (Arrow), query + fetch: 0.27 s</title></rect>
+<rect x="174.9" y="184" width="66.1" height="22" fill="#00b894"><title>flag on (Arrow), to DataFrame: 0.74 s</title></rect>
+<rect x="243.0" y="184" width="10.6" height="22" fill="#b3b3b3"><title>flag on (Arrow), other: 0.12 s</title></rect>
+<text x="261.7" y="200" class="v">1.13 s</text>
+<text x="150.0" y="228" class="a" text-anchor="middle">0 s</text>
+<text x="333.3" y="228" class="a" text-anchor="middle">2 s</text>
+<text x="516.7" y="228" class="a" text-anchor="middle">4 s</text>
+<text x="700.0" y="228" class="a" text-anchor="middle">6 s</text>
+<text x="24" y="266" class="g">DuckDB, chart DataFrame (Database.get_df), 100k rows</text>
+<text x="140" y="294" class="s" text-anchor="end">flag off (rows)</text>
+<rect x="150.0" y="278" width="199.3" height="22" fill="#257de0"><title>flag off (rows), query + fetch: 0.18 s</title></rect>
+<rect x="351.3" y="278" width="168.5" height="22" fill="#f47230"><title>flag off (rows), build result set: 0.15 s</title></rect>
+<rect x="521.8" y="278" width="34.3" height="22" fill="#00b894"><title>flag off (rows), to DataFrame: 0.03 s</title></rect>
+<rect x="558.1" y="278" width="36.3" height="22" fill="#b3b3b3"><title>flag off (rows), other: 0.03 s</title></rect>
+<text x="602.4" y="294" class="v">0.40 s</text>
+<text x="140" y="324" class="s" text-anchor="end">flag on (Arrow)</text>
+<rect x="150.0" y="308" width="15.6" height="22" fill="#257de0"><title>flag on (Arrow), query + fetch: 0.02 s</title></rect>
+<rect x="167.6" y="308" width="44.2" height="22" fill="#00b894"><title>flag on (Arrow), to DataFrame: 0.04 s</title></rect>
+<rect x="213.8" y="308" width="22.0" height="22" fill="#b3b3b3"><title>flag on (Arrow), other: 0.02 s</title></rect>
+<text x="243.8" y="324" class="v">0.08 s</text>
+<text x="150.0" y="352" class="a" text-anchor="middle">0 s</text>
+<text x="260.0" y="352" class="a" text-anchor="middle">0.1 s</text>
+<text x="370.0" y="352" class="a" text-anchor="middle">0.2 s</text>
+<text x="480.0" y="352" class="a" text-anchor="middle">0.3 s</text>
+<text x="590.0" y="352" class="a" text-anchor="middle">0.4 s</text>
+<text x="700.0" y="352" class="a" text-anchor="middle">0.5 s</text>
+<text x="24" y="390" class="g">Postgres ingest preview, 1M rows</text>
+<text x="140" y="418" class="s" text-anchor="end">psycopg2 (rows)</text>
+<rect x="150.0" y="402" width="123.3" height="22" fill="#257de0"><title>psycopg2 (rows), query + fetch: 3.42 s</title></rect>
+<rect x="275.3" y="402" width="219.5" height="22" fill="#f47230"><title>psycopg2 (rows), build result set: 6.04 s</title></rect>
+<rect x="496.9" y="402" width="90.0" height="22" fill="#00b894"><title>psycopg2 (rows), to DataFrame: 2.51 s</title></rect>
+<text x="596.9" y="418" class="v">11.97 s</text>
+<text x="140" y="448" class="s" text-anchor="end">ADBC (Arrow)</text>
+<rect x="150.0" y="432" width="81.1" height="22" fill="#257de0"><title>ADBC (Arrow), query + fetch: 2.27 s</title></rect>
+<rect x="233.1" y="432" width="37.2" height="22" fill="#f47230"><title>ADBC (Arrow), build result set: 1.07 s</title></rect>
+<rect x="272.2" y="432" width="68.0" height="22" fill="#00b894"><title>ADBC (Arrow), to DataFrame: 1.91 s</title></rect>
+<text x="350.2" y="448" class="v">5.24 s</text>
+<text x="150.0" y="476" class="a" text-anchor="middle">0 s</text>
+<text x="333.3" y="476" class="a" text-anchor="middle">5 s</text>
+<text x="516.7" y="476" class="a" text-anchor="middle">10 s</text>
+<text x="700.0" y="476" class="a" text-anchor="middle">15 s</text>
+<text x="24" y="514" class="g">Postgres ingest preview, 100k rows</text>
+<text x="140" y="542" class="s" text-anchor="end">psycopg2 (rows)</text>
+<rect x="150.0" y="526" width="209.8" height="22" fill="#257de0"><title>psycopg2 (rows), query + fetch: 0.15 s</title></rect>
+<rect x="361.8" y="526" width="211.1" height="22" fill="#f47230"><title>psycopg2 (rows), build result set: 0.15 s</title></rect>
+<rect x="574.9" y="526" width="73.6" height="22" fill="#00b894"><title>psycopg2 (rows), to DataFrame: 0.06 s</title></rect>
+<text x="658.5" y="542" class="v">0.36 s</text>
+<text x="140" y="572" class="s" text-anchor="end">ADBC (Arrow)</text>
+<rect x="150.0" y="556" width="152.0" height="22" fill="#257de0"><title>ADBC (Arrow), query + fetch: 0.11 s</title></rect>
+<rect x="304.0" y="556" width="76.4" height="22" fill="#f47230"><title>ADBC (Arrow), build result set: 0.06 s</title></rect>
+<rect x="382.4" y="556" width="65.4" height="22" fill="#00b894"><title>ADBC (Arrow), to DataFrame: 0.05 s</title></rect>
+<text x="457.7" y="572" class="v">0.22 s</text>
+<text x="150.0" y="600" class="a" text-anchor="middle">0 s</text>
+<text x="287.5" y="600" class="a" text-anchor="middle">0.1 s</text>
+<text x="425.0" y="600" class="a" text-anchor="middle">0.2 s</text>
+<text x="562.5" y="600" class="a" text-anchor="middle">0.3 s</text>
+<text x="700.0" y="600" class="a" text-anchor="middle">0.4 s</text>
+<text x="24" y="634" class="n">apache/superset#46353 at f68938d0, DuckDB 2.0.1 and Postgres 17 in Docker, 2026-12-23. Source: results/step-breakdown-2026-12-23.txt</text>
+</svg>

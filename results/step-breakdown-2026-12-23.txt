@@ -1,0 +1,17 @@
+Output of scripts/superset_step_breakdown.py, 2026-12-23. Superset at
+apache/superset#46353 commit f68938d0, Docker light stack, DuckDB 2.0.1,
+adbc-driver-postgresql 1.13.0, Postgres 17. Both paths' DataFrames were
+compared before timing and matched. The config-loading line and the ADBC
+driver's shutdown warnings after exit are omitted.
+
+median of 3 rounds per step, seconds
+
+engine          rows path           query + fetch  build result set      to DataFrame             other     total
+DuckDB       100,000 rows                   0.183             0.155             0.033             0.033     0.405
+DuckDB       100,000 Arrow                  0.016             0.000             0.042             0.020     0.078
+DuckDB     1,000,000 rows                   1.828             2.540             0.953             0.330     5.651
+DuckDB     1,000,000 Arrow                  0.271             0.001             0.743             0.116     1.131
+Postgres     100,000 psycopg2               0.154             0.155             0.055             0.000     0.364
+Postgres     100,000 ADBC                   0.112             0.057             0.049             0.000     0.218
+Postgres   1,000,000 psycopg2               3.418             6.042             2.510             0.000    11.971
+Postgres   1,000,000 ADBC                   2.265             1.069             1.908             0.000     5.241

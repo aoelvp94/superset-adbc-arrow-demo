@@ -1,0 +1,22 @@
+Output of scripts/superset_flag_demo.py, 2026-12-23, recorded for
+results/flag-demo.gif. Superset at apache/superset#46353 commit f68938d0,
+Docker light stack, DuckDB 2.0.1, adbc-driver-postgresql 1.13.0,
+Postgres 17 (the stack's metadata database). "same" compares both paths'
+output before timing. The config-loading line and the ADBC driver's shutdown
+warnings after exit are omitted.
+
+database: DuckDB (Arrow test), median of 3 rounds
+
+path                                    rows  same  flag off   flag on  speedup
+SQL Lab (API, incl. JSON)             10,000   yes     0.20s     0.16s     1.2x
+SQL Lab (API, incl. JSON)            100,000   yes     1.27s     0.85s     1.5x
+Database.get_df (charts)              10,000   yes     0.09s     0.05s     1.7x
+Database.get_df (charts)             100,000   yes     0.42s     0.14s     3.0x
+Database.get_df (charts)           1,000,000   yes     7.13s     1.32s     5.4x
+
+Postgres ingest preview (follow-up phase): psycopg2 + row path vs ADBC + from_arrow
+path                                    rows  same  psycopg2      ADBC  speedup
+Result set -> DataFrame               10,000   yes     0.03s     0.01s     1.8x
+Result set -> DataFrame              100,000   yes     0.31s     0.16s     2.0x
+Result set -> DataFrame            1,000,000   yes     4.94s     1.92s     2.6x
+
