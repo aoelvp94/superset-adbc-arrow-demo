@@ -72,6 +72,33 @@ machine, PR commit `f69fb4da`
 took longer in absolute terms and measured 4.3× for charts and 4.8× for
 Postgres at 1M rows. Every run returned identical output on both paths.
 
+### Where the time goes
+
+![Time per step, row path vs Arrow path](results/step-breakdown.svg)
+
+[`scripts/superset_step_breakdown.py`](scripts/superset_step_breakdown.py)
+splits the same work into steps
+([`results/step-breakdown-2026-12-23.txt`](results/step-breakdown-2026-12-23.txt)):
+
+| Step | Row path | Arrow path |
+|---|---|---|
+| query + fetch | the driver returns one Python tuple per row | the driver returns Arrow columns |
+| build result set | `SupersetResultSet` turns those tuples back into Arrow | `from_arrow` adjusts types on columns already in Arrow |
+| to DataFrame | `to_pandas_df()` | `to_pandas_df()`, the same code |
+| other | SQL parsing, connection and DataFrame post-processing in `get_df` | the same |
+
+For DuckDB the steps come from `Database.get_df`'s own timing metrics, so
+they measure the real chart path. For Postgres they are timed by hand around
+the same calls, and query and fetch stay together because psycopg2 transfers
+every row during `execute()` while ADBC does it during the fetch.
+
+At 1M rows on DuckDB, building the result set drops from 2.54 s to 0.001 s,
+and query + fetch from 1.83 s to 0.27 s. Converting to a DataFrame costs
+about the same on both paths (0.95 s and 0.74 s), so it becomes most of what
+is left. On Postgres the result-set step still takes 1.07 s on the Arrow path:
+`from_arrow` turns ADBC's NUMERIC text into decimals and applies the
+Postgres type fixes.
+
 These numbers measure Superset end to end and are not comparable with the
 prototype tables under [Results](#results), which time fetch, result set and
 IPC in fresh processes.
@@ -85,6 +112,8 @@ container for the Postgres rows, then:
 docker cp scripts/superset_flag_demo.py <container>:/tmp/demo.py
 docker exec -w /app <container> /app/.venv/bin/python /tmp/demo.py
 ```
+
+`scripts/superset_step_breakdown.py` runs the same way.
 
 ## Two layers
 
@@ -202,6 +231,7 @@ deterministically in each engine.
 | `docker-compose.yml`, `docker/flightsql/` | Postgres 17.6 and GizmoSQL 1.42.2. |
 | `justfile` | Setup, tests, bench, and render entry points. |
 | `scripts/superset_flag_demo.py` | Flag off vs on inside a Superset container from apache/superset#46353. |
+| `scripts/superset_step_breakdown.py`, `results/step-breakdown-2026-12-23.txt`, `results/step-breakdown.svg` | Time per step on each path, its output and chart. |
 | `results/flag-demo-2026-12-23.txt`, `results/flag-demo.svg`, `results/flag-demo.gif` | Its output, the chart and the terminal recording. `results/flag-demo-2026-12-04.txt` is an earlier run. |
 | `results/` | Committed snapshots from the 2026-11-14 run, plus `pip-freeze.txt`. Older runs are in `results/archive/`. |
 | `docs/type-parity.md` | Observed type differences between the row and Arrow paths. |
