@@ -1,0 +1,19 @@
+Output of scripts/superset_step_breakdown.py, 2026-12-30. Superset at
+apache/superset#46353 commit 6c70a4f1, same local install as
+results/flag-demo-2026-12-30.txt (DuckDB 2.0.1, adbc-driver-postgresql
+1.13.0, Postgres 17). Both paths' DataFrames were compared before timing
+and matched. Run in the same session/machine as the flag demo so totals
+line up with Database.get_df (charts, no JSON). The config-loading line
+and driver shutdown warnings after exit are omitted.
+
+median of 3 rounds per step, seconds
+
+engine          rows path           query + fetch  build result set      to DataFrame             other     total
+DuckDB       100,000 rows                   0.244             0.249             0.048             0.033     0.575
+DuckDB       100,000 Arrow                  0.021             0.001             0.043             0.024     0.088
+DuckDB     1,000,000 rows                   2.731             2.643             0.577             0.152     6.104
+DuckDB     1,000,000 Arrow                  0.174             0.002             0.461             0.032     0.668
+Postgres     100,000 psycopg2               0.213             0.239             0.046             0.000     0.498
+Postgres     100,000 ADBC                   0.108             0.077             0.044             0.000     0.229
+Postgres   1,000,000 psycopg2               2.152             2.615             0.477             0.000     5.244
+Postgres   1,000,000 ADBC                   1.083             0.790             0.460             0.000     2.333

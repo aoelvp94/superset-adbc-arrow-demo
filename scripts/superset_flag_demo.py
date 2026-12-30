@@ -1,19 +1,26 @@
 """
 Compare Superset with ARROW_NATIVE_RESULT_SET off (master's code path) and on.
 
-Runs inside a Superset container from the PR branch, against an existing
+Runs inside a Superset process from the PR branch, against an existing
 DuckDB database. For each size it checks that both paths return the same
 result, then times them.
 
     docker cp scripts/superset_flag_demo.py <container>:/tmp/demo.py
     docker exec -w /app <container> /app/.venv/bin/python /tmp/demo.py
 
+Or, with SUPERSET_CONFIG_PATH and a local checkout of the PR:
+
+    python scripts/superset_flag_demo.py
+
 If adbc-driver-postgresql is installed, it also compares Postgres ingest:
 psycopg2 with the row path against ADBC with from_arrow, on the same query.
+That path is a preview of a follow-up phase; #46353 does not toggle a flag
+for Postgres.
 
 Environment: DEMO_DATABASE (default "DuckDB (Arrow test)"), DEMO_ROUNDS
 (default 3), DEMO_USER / DEMO_PASSWORD (default admin / admin), DEMO_PG_URI
-(default: the container's metadata Postgres from DATABASE_* variables).
+(default: the container's metadata Postgres from DATABASE_* variables, or
+SUPERSET_SQLALCHEMY_DATABASE_URI translated to a libpq URI).
 """
 
 import logging
@@ -45,6 +52,8 @@ app = create_app()
 app.config["WTF_CSRF_ENABLED"] = False
 
 with app.app_context():
+    import pyarrow as pa
+
     import superset
     from superset.extensions import db
     from superset.models.core import Database
@@ -67,6 +76,20 @@ with app.app_context():
             lambda name: on if name == "ARROW_NATIVE_RESULT_SET" else real_flag(name),
         )
 
+    def confirm_arrow_path(rows: int) -> bool:
+        """True when the flag-on DuckDB path returns a pyarrow.Table."""
+        with flag(True):
+            cursor, rows_or_table, _ = database._execute_sql_with_mutation_and_logging(
+                QUERY.format(rows=rows),
+                catalog=None,
+                schema=None,
+                fetch_last_result=True,
+            )
+        used = isinstance(rows_or_table, pa.Table)
+        if cursor is not None:
+            cursor.close()
+        return used
+
     def sqllab(rows: int) -> Any:
         response = client.post(
             "/api/v1/sqllab/execute/",
@@ -81,15 +104,25 @@ with app.app_context():
         body = response.json
         return body["columns"], body["data"]
 
-    def get_df(rows: int) -> Any:
-        df = database.get_df(QUERY.format(rows=rows))
+    def get_df_only(rows: int) -> Any:
+        """Chart path: Database.get_df only (no JSON serialization)."""
+        return database.get_df(QUERY.format(rows=rows))
+
+    def get_df_comparable(rows: int) -> Any:
+        df = get_df_only(rows)
         return [str(t) for t in df.dtypes], df.to_json(orient="records")
 
-    def run(path: Callable[[int], Any], rows: int) -> tuple[bool, float, float]:
+    def run(
+        path: Callable[[int], Any],
+        rows: int,
+        *,
+        compare: Callable[[int], Any] | None = None,
+    ) -> tuple[bool, float, float]:
+        checker = compare or path
         with flag(False):
-            off_result = path(rows)
+            off_result = checker(rows)
         with flag(True):
-            on_result = path(rows)
+            on_result = checker(rows)
         same = json.dumps(off_result, default=str) == json.dumps(on_result, default=str)
         timings: dict[bool, list[float]] = {False: [], True: []}
         for _ in range(ROUNDS):
@@ -100,25 +133,61 @@ with app.app_context():
                     timings[on].append(time.perf_counter() - start)
         return same, statistics.median(timings[False]), statistics.median(timings[True])
 
-    print(f"database: {DATABASE}, median of {ROUNDS} rounds\n")
-    print(f"{'path':34} {'rows':>9} {'same':>5} {'flag off':>9} {'flag on':>9} {'speedup':>8}")
-    for label, path, sizes in (
-        ("SQL Lab (API, incl. JSON)", sqllab, (10_000, 100_000)),
-        ("Database.get_df (charts)", get_df, (10_000, 100_000, 1_000_000)),
+    arrow_used = confirm_arrow_path(1_000)
+    print(
+        f"database: {DATABASE}, median of {ROUNDS} rounds, "
+        f"Arrow path used with flag on: {'yes' if arrow_used else 'NO'}\n"
+    )
+    if not arrow_used:
+        raise SystemExit("Arrow path was not used; refusing to publish timings")
+
+    print(
+        f"{'path':40} {'rows':>9} {'same':>5} {'flag off':>9} {'flag on':>9} {'speedup':>8}"
+    )
+    for label, path, sizes, compare in (
+        ("SQL Lab (API, incl. JSON)", sqllab, (10_000, 100_000), None),
+        (
+            "Database.get_df (charts, no JSON)",
+            get_df_only,
+            (10_000, 100_000, 1_000_000),
+            get_df_comparable,
+        ),
     ):
         for rows in sizes:
-            same, off, on = run(path, rows)
+            same, off, on = run(path, rows, compare=compare)
             print(
-                f"{label:34} {rows:>9,} {'yes' if same else 'NO':>5} "
+                f"{label:40} {rows:>9,} {'yes' if same else 'NO':>5} "
                 f"{off:>8.2f}s {on:>8.2f}s {off / on:>7.1f}x"
             )
 
-    pg_uri = os.environ.get("DEMO_PG_URI") or (
-        "postgresql://{DATABASE_USER}:{DATABASE_PASSWORD}@{DATABASE_HOST}:"
-        "{DATABASE_PORT}/{DATABASE_DB}".format(**os.environ)
-        if "DATABASE_HOST" in os.environ
-        else None
+    # Optional: show JSON serialization cost separately for charts at 100k.
+    json_timings: dict[bool, list[float]] = {False: [], True: []}
+    for _ in range(ROUNDS):
+        for on in (False, True):
+            with flag(on):
+                df = get_df_only(100_000)
+                start = time.perf_counter()
+                df.to_json(orient="records")
+                json_timings[on].append(time.perf_counter() - start)
+    print(
+        "\nNote: chart timings above are Database.get_df only. "
+        f"df.to_json at 100k rows was "
+        f"{statistics.median(json_timings[False]):.2f}s (flag off) / "
+        f"{statistics.median(json_timings[True]):.2f}s (flag on); "
+        "not included in the chart path."
     )
+
+    pg_uri = os.environ.get("DEMO_PG_URI")
+    if not pg_uri and "DATABASE_HOST" in os.environ:
+        pg_uri = (
+            "postgresql://{DATABASE_USER}:{DATABASE_PASSWORD}@{DATABASE_HOST}:"
+            "{DATABASE_PORT}/{DATABASE_DB}".format(**os.environ)
+        )
+    if not pg_uri:
+        meta = os.environ.get("SUPERSET_SQLALCHEMY_DATABASE_URI", "")
+        if meta.startswith("postgresql"):
+            # postgresql+psycopg2://... -> postgresql://...
+            pg_uri = meta.replace("postgresql+psycopg2://", "postgresql://", 1)
     try:
         import adbc_driver_postgresql.dbapi as adbc
         import psycopg2
@@ -127,6 +196,8 @@ with app.app_context():
     if pg_uri is None:
         print("\nPostgres: skipped (needs adbc-driver-postgresql, psycopg2, DEMO_PG_URI)")
     else:
+        from typing import Any as AnyType
+
         from superset.db_engine_specs.postgres import PostgresEngineSpec
         from superset.result_set import SupersetResultSet
 
@@ -143,36 +214,38 @@ with app.app_context():
         row_conn = psycopg2.connect(pg_uri)
         arrow_conn = adbc.connect(pg_uri)
 
-        def pg_rows(rows: int) -> Any:
+        def pg_rows(rows: int) -> AnyType:
             with row_conn.cursor() as cursor:
                 cursor.execute(pg_query.format(rows=rows))
                 data = PostgresEngineSpec.fetch_data(cursor)
                 result = SupersetResultSet(data, cursor.description, PostgresEngineSpec)
             return result.to_pandas_df()
 
-        def pg_arrow(rows: int) -> Any:
+        def pg_arrow(rows: int) -> AnyType:
             with arrow_conn.cursor() as cursor:
                 cursor.execute(pg_query.format(rows=rows))
                 table = cursor.fetch_arrow_table()
             return SupersetResultSet.from_arrow(table, PostgresEngineSpec).to_pandas_df()
 
         print(
-            "\nPostgres ingest preview (follow-up phase): "
+            "\nPostgres ingest preview (follow-up phase; no Superset flag): "
             "psycopg2 + row path vs ADBC + from_arrow"
         )
-        print(f"{'path':34} {'rows':>9} {'same':>5} {'psycopg2':>9} {'ADBC':>9} {'speedup':>8}")
+        print(
+            f"{'path':40} {'rows':>9} {'same':>5} {'psycopg2':>9} {'ADBC':>9} {'speedup':>8}"
+        )
         for rows in (10_000, 100_000, 1_000_000):
             before, after = pg_rows(rows), pg_arrow(rows)
             same = before.to_json(orient="records") == after.to_json(orient="records")
-            timings: dict[str, list[float]] = {"rows": [], "arrow": []}
+            timings_pg: dict[str, list[float]] = {"rows": [], "arrow": []}
             for _ in range(ROUNDS):
                 for name, fn in (("rows", pg_rows), ("arrow", pg_arrow)):
                     start = time.perf_counter()
                     fn(rows)
-                    timings[name].append(time.perf_counter() - start)
-            off = statistics.median(timings["rows"])
-            on = statistics.median(timings["arrow"])
+                    timings_pg[name].append(time.perf_counter() - start)
+            off = statistics.median(timings_pg["rows"])
+            on = statistics.median(timings_pg["arrow"])
             print(
-                f"{'Result set -> DataFrame':34} {rows:>9,} {'yes' if same else 'NO':>5} "
+                f"{'Result set -> DataFrame':40} {rows:>9,} {'yes' if same else 'NO':>5} "
                 f"{off:>8.2f}s {on:>8.2f}s {off / on:>7.1f}x"
             )
