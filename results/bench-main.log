@@ -1,4 +1,4 @@
-/Users/aoelvp/Projects/superset-adbc-arrow-demo/.venv/bin/python bench/run_bench.py --rows 10000 50000 100000 1000000 --rounds 5 5 5 3 --max-rss-gb 5 --out results/bench-latest.json
+./.venv/bin/python bench/run_bench.py --rows 10000 50000 100000 1000000 --rounds 5 5 5 3 --max-rss-gb 5 --out results/bench-latest.json
 rows=10000 round=1/5 postgres  rows      total_ipc=0.111s peak_rss=+21MiB
 rows=10000 round=1/5 postgres  adbc_rows total_ipc=0.218s peak_rss=+10MiB
 rows=10000 round=1/5 postgres  arrow     total_ipc=0.019s peak_rss=+12MiB
@@ -162,7 +162,7 @@ rows=1000000 round=3/3 flightsql rows      total_ipc=11.131s peak_rss=+1424MiB
 rows=1000000 round=3/3 flightsql adbc_rows total_ipc=9.464s peak_rss=+880MiB
 rows=1000000 round=3/3 flightsql arrow     total_ipc=0.809s peak_rss=+713MiB
 wrote results/bench-latest.json
-/Users/aoelvp/Projects/superset-adbc-arrow-demo/.venv/bin/python bench/run_bench.py --rows 1000000 10000000 --rounds 3 3 --paths arrow --downstream ipc --max-rss-gb 5 --out results/bench-large-latest.json
+./.venv/bin/python bench/run_bench.py --rows 1000000 10000000 --rounds 3 3 --paths arrow --downstream ipc --max-rss-gb 5 --out results/bench-large-latest.json
 rows=1000000 round=1/3 postgres  arrow     total_ipc=1.277s peak_rss=+609MiB
 rows=1000000 round=1/3 duckdb    arrow     total_ipc=0.244s peak_rss=+742MiB
 rows=1000000 round=1/3 flightsql arrow     total_ipc=1.060s peak_rss=+530MiB
