@@ -9,16 +9,23 @@ implementation is [apache/superset#46353](https://github.com/apache/superset/pul
 [Current PR](#current-pr-apachesuperset46353) measures that PR; everything from
 [Two layers](#two-layers) on describes the November prototype in `patches/`.
 
-Everything runs locally. Postgres and a [GizmoSQL](https://github.com/gizmosql/gizmosql)
+Everything runs locally. Postgres and a [GizmoSQL](https://github.com/gizmodata/gizmosql)
 Flight SQL server run in Docker; DuckDB is a file on disk.
 
 ## At a glance
 
-- **Current PR:** with the flag on, building a chart DataFrame from DuckDB is 8.4×
-  faster at 1M rows, with identical output. See [Current PR](#current-pr-apachesuperset46353).
-- **What changes:** `SupersetResultSet.from_arrow(table, db_engine_spec)` builds a result
-  set straight from a `pyarrow.Table`. It is off by default (feature flag plus a
-  per-engine opt-in) and falls back to the row path. See [Opt-in](#opt-in).
+With `ARROW_NATIVE_RESULT_SET` on, building a chart DataFrame from DuckDB is
+**8.4× faster at 1M rows**, with identical output:
+
+![Speedup with ARROW_NATIVE_RESULT_SET on](results/flag-demo.svg)
+
+- **What changes:** `SupersetResultSet.from_arrow(table, db_engine_spec)` builds a
+  result set straight from a `pyarrow.Table`. Off by default (feature flag plus a
+  per-engine opt-in); falls back to the row path. See [Opt-in](#opt-in).
+- **How to run the Current PR demo:** pin apache/superset#46353 at `6c70a4f1`,
+  allow DuckDB locally with `PREVENT_UNSAFE_DB_CONNECTIONS = False`, then run
+  [`scripts/superset_flag_demo.py`](scripts/superset_flag_demo.py). Full steps:
+  [Reproduce the current-PR demo](#reproduce-the-current-pr-demo).
 - **November prototype (different measurement):** on a personal patch against
   master `f81191d` (2026-11-14), fetch + result set + IPC at 1M rows was 10.7×
   faster on Postgres, 26.8× on DuckDB, 18.7× on Flight SQL. Including
@@ -28,9 +35,9 @@ Flight SQL server run in Docker; DuckDB is a file on disk.
 - **Types:** `type_generic` and `is_dttm` match the row path on every column, on all
   three backends. Remaining differences are listed and pinned in tests:
   [`docs/type-parity.md`](docs/type-parity.md).
-- **Where to start reading:** [Current PR](#current-pr-apachesuperset46353) for
-  upstream measurements, then [`docs/type-parity.md`](docs/type-parity.md). The
-  November local patch is documented in [`patches/README.md`](patches/README.md).
+- **Where to start reading:** [Current PR](#current-pr-apachesuperset46353), then
+  [`docs/type-parity.md`](docs/type-parity.md). The November local patch is in
+  [`patches/README.md`](patches/README.md).
 
 ## Upstream status (2026-12-30)
 
@@ -46,8 +53,6 @@ Flight SQL server run in Docker; DuckDB is a file on disk.
 
 ## Current PR (apache/superset#46353)
 
-![Speedup with ARROW_NATIVE_RESULT_SET on](results/flag-demo.svg)
-
 [`scripts/superset_flag_demo.py`](scripts/superset_flag_demo.py) runs against a
 Superset process built from the PR and times the same work with the
 `ARROW_NATIVE_RESULT_SET` flag off and on. Before timing, it checks that both
@@ -55,6 +60,7 @@ paths return the same result and that the DuckDB Arrow path is actually used;
 both checks passed. Chart timings are `Database.get_df` only — JSON
 serialization is timed separately and not included. Raw output:
 [`results/flag-demo-2026-12-30.txt`](results/flag-demo-2026-12-30.txt).
+The chart above is from that run.
 
 | Path | Rows | Row path | Arrow path | Speedup |
 |---|---:|---:|---:|---:|
@@ -122,17 +128,9 @@ is left. On Postgres the result-set step still takes 0.79 s on the Arrow path:
 Postgres type fixes.
 
 The 2026-12-30 flag-demo and step-breakdown were run on the same machine in
-the same session. DuckDB chart totals match `get_df` (5.74 s / 0.68 s vs
-breakdown 6.10 s / 0.67 s); Postgres preview totals match the breakdown
-(5.55 s / 2.32 s vs 5.24 s / 2.33 s). Small gaps are run-to-run noise.
-
-On 2026-12-23 the breakdown and main table disagreed for Postgres at 1M
-(11.97 s / 5.24 s vs 4.94 s / 1.92 s) even though the README called them the
-same work. Two causes: (1) the chart `get_df` timing then also included
-`df.to_json`, so DuckDB totals were higher than the breakdown; (2) the two
-scripts were separate runs under different load, and the breakdown saw much
-higher `to_pandas_df` cost. This re-run times `get_df` without JSON and keeps
-both scripts on one machine so the totals line up.
+the same session, so their totals line up (small gaps are run-to-run noise).
+Why the archived 2026-12-23 totals did not is noted in
+[`results/archive/2026-12-23-f68938d0/`](results/archive/2026-12-23-f68938d0/).
 
 These numbers measure Superset end to end (DuckDB) or the ingest preview
 (Postgres) and are not comparable with the November prototype tables under
