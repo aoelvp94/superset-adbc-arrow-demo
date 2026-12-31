@@ -3,25 +3,189 @@
 Personal prototype of an opt-in Arrow ingest path for
 [Apache Superset](https://github.com/apache/superset):
 `SupersetResultSet.from_arrow` beside the current row-based `fetchall()` path.
-It is Aldo Escobar's demo, not an Apache project and not a pull request against
-apache/superset. Nothing in this tree is filed upstream.
+It is Aldo Escobar's demo, not an Apache project. The upstream proposal is
+[SIP-242](https://github.com/apache/superset/discussions/48023), and its first
+implementation is [apache/superset#46353](https://github.com/apache/superset/pull/46353).
+[Current PR](#current-pr-apachesuperset46353) measures that PR; everything from
+[Two layers](#two-layers) on describes the November prototype in `patches/`.
 
 Everything runs locally. Postgres and a [GizmoSQL](https://github.com/gizmosql/gizmosql)
 Flight SQL server run in Docker; DuckDB is a file on disk.
 
 ## At a glance
 
+- **Current PR:** with the flag on, building a chart DataFrame from DuckDB is 8.4×
+  faster at 1M rows, with identical output. See [Current PR](#current-pr-apachesuperset46353).
 - **What changes:** `SupersetResultSet.from_arrow(table, db_engine_spec)` builds a result
   set straight from a `pyarrow.Table`. It is off by default (feature flag plus a
   per-engine opt-in) and falls back to the row path. See [Opt-in](#opt-in).
-- **Speed at 1M rows (fetch + result set + IPC):** 10.7× faster on Postgres, 26.8× on
-  DuckDB, 18.7× on Flight SQL. Including `to_pandas_df()`: 6.6× / 22.2× / 18.0×.
-  See [Results](#results).
+- **November prototype (different measurement):** on a personal patch against
+  master `f81191d` (2026-11-14), fetch + result set + IPC at 1M rows was 10.7×
+  faster on Postgres, 26.8× on DuckDB, 18.7× on Flight SQL. Including
+  `to_pandas_df()`: 6.6× / 22.2× / 18.0×. That harness times fresh processes on
+  an 11-column schema, an older DuckDB, and the local patch — not end-to-end
+  Superset with the PR code. See [Results](#results).
 - **Types:** `type_generic` and `is_dttm` match the row path on every column, on all
   three backends. Remaining differences are listed and pinned in tests:
   [`docs/type-parity.md`](docs/type-parity.md).
-- **Where to start reading:** [`patches/README.md`](patches/README.md) (what the patch
-  touches), then [`docs/type-parity.md`](docs/type-parity.md).
+- **Where to start reading:** [Current PR](#current-pr-apachesuperset46353) for
+  upstream measurements, then [`docs/type-parity.md`](docs/type-parity.md). The
+  November local patch is documented in [`patches/README.md`](patches/README.md).
+
+## Upstream status (2026-12-30)
+
+- **[SIP-242](https://github.com/apache/superset/discussions/48023)** — Stage 04:
+  In [VOTE]. Opt-in Arrow from query engines to the browser (ingest + wire format).
+- **[apache/superset#46353](https://github.com/apache/superset/pull/46353)** — open
+  Phase 2 ingest PR (`feat/arrow-native-result-set`), head `6c70a4f1`. DuckDB is
+  the only engine opted in. Labeled `hold:sip!` (do not merge until the SIP vote
+  passes) and `requires:rebase`. After a 28–29 Dec request for changes on DuckDB
+  value parity, the branch restricts Arrow to matching types and tightens decimal /
+  timestamp handling; this repo's 2026-12-30 re-run confirms the Arrow path is used
+  and outputs still match the row path.
+
+## Current PR (apache/superset#46353)
+
+![Speedup with ARROW_NATIVE_RESULT_SET on](results/flag-demo.svg)
+
+[`scripts/superset_flag_demo.py`](scripts/superset_flag_demo.py) runs against a
+Superset process built from the PR and times the same work with the
+`ARROW_NATIVE_RESULT_SET` flag off and on. Before timing, it checks that both
+paths return the same result and that the DuckDB Arrow path is actually used;
+both checks passed. Chart timings are `Database.get_df` only — JSON
+serialization is timed separately and not included. Raw output:
+[`results/flag-demo-2026-12-30.txt`](results/flag-demo-2026-12-30.txt).
+
+| Path | Rows | Row path | Arrow path | Speedup |
+|---|---:|---:|---:|---:|
+| DuckDB, `Database.get_df` (charts) | 10,000 | 0.07 s | 0.03 s | 2.4× |
+| DuckDB, `Database.get_df` (charts) | 100,000 | 0.55 s | 0.08 s | 6.7× |
+| DuckDB, `Database.get_df` (charts) | 1,000,000 | 5.74 s | 0.68 s | 8.4× |
+| DuckDB, SQL Lab API, including JSON | 10,000 | 0.22 s | 0.18 s | 1.2× |
+| DuckDB, SQL Lab API, including JSON | 100,000 | 1.24 s | 0.77 s | 1.6× |
+| Postgres ingest preview, psycopg2 vs ADBC + `from_arrow` | 10,000 | 0.05 s | 0.02 s | 2.0× |
+| Postgres ingest preview, psycopg2 vs ADBC + `from_arrow` | 100,000 | 0.51 s | 0.23 s | 2.2× |
+| Postgres ingest preview, psycopg2 vs ADBC + `from_arrow` | 1,000,000 | 5.55 s | 2.32 s | 2.4× |
+
+Medians of 3 runs, 2026-12-30, PR commit `6c70a4f1`. DuckDB 2.0.1,
+adbc-driver-postgresql 1.13.0, Postgres 17. Local install of that commit
+(same dependency versions as the Docker light stack).
+
+The same run, recorded in the terminal (real timings, played 4× faster):
+
+![Terminal recording of superset_flag_demo.py](results/flag-demo.gif)
+
+- **Charts** gain the most on DuckDB: `Database.get_df` is 8.4× at 1M rows.
+  That is the step the Arrow path replaces for chart DataFrames.
+- **SQL Lab** gains less (1.6× at 100k), because turning rows into JSON for the
+  browser takes much of its time. That is the wire-format layer, out of scope
+  for the first PR (see [Two layers](#two-layers)).
+- **Postgres** is an ingest preview of the follow-up phase, not a Superset
+  flag toggle. #46353 only opts DuckDB in; these rows compare psycopg2 + the
+  row constructor against ADBC + `from_arrow` directly, outside Superset's
+  query flow.
+
+Speedups move between runs. An earlier run on a busier machine, PR commit
+`f69fb4da`
+([`results/flag-demo-2026-12-04.txt`](results/flag-demo-2026-12-04.txt)),
+took longer in absolute terms and measured 4.3× for charts and 4.8× for
+Postgres at 1M rows. The 2026-12-23 run on `f68938d0` is archived under
+[`results/archive/2026-12-23-f68938d0/`](results/archive/2026-12-23-f68938d0/).
+Every run returned identical output on both paths.
+
+### Where the time goes
+
+![Time per step, row path vs Arrow path](results/step-breakdown.svg)
+
+[`scripts/superset_step_breakdown.py`](scripts/superset_step_breakdown.py)
+splits the same code paths into steps
+([`results/step-breakdown-2026-12-30.txt`](results/step-breakdown-2026-12-30.txt)):
+
+| Step | Row path | Arrow path |
+|---|---|---|
+| query + fetch | the driver returns one Python tuple per row | the driver returns Arrow columns |
+| build result set | `SupersetResultSet` turns those tuples back into Arrow | `from_arrow` adjusts types on columns already in Arrow |
+| to DataFrame | `to_pandas_df()` | `to_pandas_df()`, the same code |
+| other | SQL parsing, connection and DataFrame post-processing in `get_df` | the same |
+
+For DuckDB the steps come from `Database.get_df`'s own timing metrics, so
+they measure the real chart path (without JSON). For Postgres they are timed
+by hand around the same calls used in the preview rows above, and query and
+fetch stay together because psycopg2 transfers every row during `execute()`
+while ADBC does it during the fetch.
+
+At 1M rows on DuckDB, building the result set drops from 2.64 s to 0.002 s,
+and query + fetch from 2.73 s to 0.17 s. Converting to a DataFrame costs
+about the same on both paths (0.58 s and 0.46 s), so it becomes most of what
+is left. On Postgres the result-set step still takes 0.79 s on the Arrow path:
+`from_arrow` turns ADBC's NUMERIC text into decimals and applies the
+Postgres type fixes.
+
+The 2026-12-30 flag-demo and step-breakdown were run on the same machine in
+the same session. DuckDB chart totals match `get_df` (5.74 s / 0.68 s vs
+breakdown 6.10 s / 0.67 s); Postgres preview totals match the breakdown
+(5.55 s / 2.32 s vs 5.24 s / 2.33 s). Small gaps are run-to-run noise.
+
+On 2026-12-23 the breakdown and main table disagreed for Postgres at 1M
+(11.97 s / 5.24 s vs 4.94 s / 1.92 s) even though the README called them the
+same work. Two causes: (1) the chart `get_df` timing then also included
+`df.to_json`, so DuckDB totals were higher than the breakdown; (2) the two
+scripts were separate runs under different load, and the breakdown saw much
+higher `to_pandas_df` cost. This re-run times `get_df` without JSON and keeps
+both scripts on one machine so the totals line up.
+
+These numbers measure Superset end to end (DuckDB) or the ingest preview
+(Postgres) and are not comparable with the November prototype tables under
+[Results](#results), which time fetch, result set and IPC in fresh processes.
+
+### Reproduce the current-PR demo
+
+Pin: **apache/superset#46353** branch `feat/arrow-native-result-set`, commit
+**`6c70a4f160b29e262ec836d74341f809696c1b6a`**.
+
+**Option A — Docker light stack (as in earlier runs)**
+
+```bash
+git clone https://github.com/aoelvp94/superset.git
+cd superset && git checkout 6c70a4f160b29e262ec836d74341f809696c1b6a
+# Local demo only: allow DuckDB (file/memory URI). Do not use in production.
+cat >> docker/pythonpath_dev/superset_config_docker.py <<'EOF'
+PREVENT_UNSAFE_DB_CONNECTIONS = False
+EOF
+docker compose -f docker-compose-light.yml up -d --build
+# In the UI (or via API): add a DuckDB database named "DuckDB (Arrow test)"
+# with URI duckdb:///:memory:  (queries use range(); no tables needed).
+docker exec -u root <superset-light-container> \
+  /app/.venv/bin/pip install adbc-driver-postgresql
+docker cp /path/to/superset-adbc-arrow-demo/scripts/superset_flag_demo.py \
+  <superset-light-container>:/tmp/demo.py
+docker exec -w /app <superset-light-container> /app/.venv/bin/python /tmp/demo.py
+```
+
+**Option B — local editable install (used for the 2026-12-30 numbers)**
+
+```bash
+git clone https://github.com/aoelvp94/superset.git && cd superset
+git checkout 6c70a4f160b29e262ec836d74341f809696c1b6a
+# Postgres 17 for metadata + ingest preview, e.g.:
+#   docker run -d --name demo-pg -e POSTGRES_USER=superset \
+#     -e POSTGRES_PASSWORD=superset -e POSTGRES_DB=superset -p 5432:5432 postgres:17
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements/base.txt
+pip install -e ./superset-core -e ./superset-extensions-cli -e ".[duckdb,postgres]" \
+  adbc-driver-postgresql
+# Local demo only:
+export SUPERSET_CONFIG_PATH=/path/to/a/superset_config.py
+# with: PREVENT_UNSAFE_DB_CONNECTIONS = False
+#       SQLALCHEMY_DATABASE_URI = "postgresql+psycopg2://superset:superset@127.0.0.1:5432/superset"
+superset db upgrade && superset fab create-admin && superset init
+# Add Database "DuckDB (Arrow test)" with sqlalchemy_uri duckdb:///:memory:
+python /path/to/superset-adbc-arrow-demo/scripts/superset_flag_demo.py
+python /path/to/superset-adbc-arrow-demo/scripts/superset_step_breakdown.py
+```
+
+`PREVENT_UNSAFE_DB_CONNECTIONS = False` is required for DuckDB URIs in local
+demos only. Leave it true everywhere else.
 
 ## Two layers
 
@@ -55,21 +219,20 @@ after the result set exists.
 The row path is the default and the fallback.
 
 * `BaseEngineSpec.supports_arrow_result` defaults to `False`. An engine spec
-  sets it `True` to opt in. This patch does that for PostgreSQL, DuckDB
-  (MotherDuck inherits it), and a sketch Flight SQL spec. Other engines stay
-  on `fetch_data`.
+  sets it `True` to opt in. The November prototype patch does that for
+  PostgreSQL, DuckDB (MotherDuck inherits it), and a sketch Flight SQL spec.
+  Upstream #46353 opts in DuckDB only. Other engines stay on `fetch_data`.
 * Feature flag `ARROW_NATIVE_RESULT_SET` defaults to `False`. It is a global
   rollback, not the per-engine switch. `Database.get_df` (chart and dataset
-  queries) and SQL Lab execute call `maybe_fetch_arrow` only when the flag is
+  queries) and SQL Lab execute call the Arrow fetch only when the flag is
   on, and that method still returns `None` unless the engine opted in and the
   cursor can produce a Table. psycopg2 has no Arrow fetch, so a normal
   PostgreSQL connection stays on rows even when both switches are on.
 * SQL Lab execute uses that same gate in both places that build a result set:
   `sql_lab._read_sqllab_payload` (the `/api/v1/sqllab/execute` path) and
-  `sql.execution.executor._result_set_for_statement` (synchronous
-  `Database.execute` and the async Celery task). The row path is what runs
-  when the gate declines, including its limit trim and, on the executor, the
-  `_LimitedCursor` truncation probe. Column-description probes in
+  the statement executor (synchronous `Database.execute` and the async Celery
+  task). The row path is what runs when the gate declines, including its limit
+  trim and truncation probe. Column-description probes in
   `connectors/sqla/utils.py` stay on `fetch_data`. `get_df` is also used by
   alerts and SQL Lab export, so those callers share the gate once the flag
   is on.
@@ -81,11 +244,16 @@ classic row driver. It is not a proposed feature.
 
 ## What the snapshot measured
 
-The numbers below are the 2026-11-14 run against apache/superset master
-`f81191d55eef3e0fa3ae04b1c83d4e474a2a392a` plus the patch in this tree (built up in
-this repo's PRs [5](https://github.com/aoelvp94/superset-adbc-arrow-demo/pull/5)–[7](https://github.com/aoelvp94/superset-adbc-arrow-demo/pull/7)),
-which applied cleanly. The previous snapshot (2026-11-10,
-pin `a131fcb`, different machine) is kept in
+The numbers below are the **November 2026 prototype**: a 2026-11-14 run against
+apache/superset master
+`f81191d55eef3e0fa3ae04b1c83d4e474a2a392a` plus the local patch in this tree
+(built up in this repo's PRs
+[5](https://github.com/aoelvp94/superset-adbc-arrow-demo/pull/5)–[7](https://github.com/aoelvp94/superset-adbc-arrow-demo/pull/7)),
+which applied cleanly. They are **not** end-to-end Superset timings and are
+**not** from #46353. They differ from the Current PR table because they measure
+a different scope (fetch + result set + IPC in fresh processes), a wider
+11-column schema, DuckDB 1.5.x, and the local patch rather than the PR. The
+previous snapshot (2026-11-10, pin `a131fcb`, different machine) is kept in
 [`results/archive/2026-11-10-a131fcb/`](results/archive/2026-11-10-a131fcb/)
 for comparison; it is not what the tables below report. The Arrow path is an
 ADBC `fetch_record_batch` into `from_arrow`. The constructor also accepts
@@ -130,7 +298,7 @@ deterministically in each engine.
 
 | Path | Purpose |
 |---|---|
-| `patches/0001-arrow-native-result-set.patch` | Ingest patch against the commit in `SUPERSET_COMMIT`. See `patches/README.md`. |
+| `patches/0001-arrow-native-result-set.patch` | November prototype against the commit in `SUPERSET_COMMIT`. See `patches/README.md`. Upstream work is #46353, not this patch. |
 | `SUPERSET_COMMIT` | `f81191d55eef3e0fa3ae04b1c83d4e474a2a392a` (apache/superset master on 2026-11-14). |
 | `bench/run_bench.py`, `bench/run_one.py` | Fresh-process harness and one-shot worker. |
 | `bench/setup_data.py`, `bench/common.py` | Table generation and connection factories. |
@@ -138,6 +306,9 @@ deterministically in each engine.
 | `bench/render.py` | Renders `results/BENCH.md` from the JSON snapshots (numbers only from JSON). |
 | `docker-compose.yml`, `docker/flightsql/` | Postgres 17.6 and GizmoSQL 1.42.2. |
 | `justfile` | Setup, tests, bench, and render entry points. |
+| `scripts/superset_flag_demo.py` | Flag off vs on against apache/superset#46353. |
+| `scripts/superset_step_breakdown.py`, `results/step-breakdown-2026-12-30.txt`, `results/step-breakdown.svg` | Time per step on each path, its output and chart. |
+| `results/flag-demo-2026-12-30.txt`, `results/flag-demo.svg`, `results/flag-demo.gif` | Current-PR output, chart and terminal recording. Earlier runs: `flag-demo-2026-12-04.txt`, `results/archive/2026-12-23-f68938d0/`. |
 | `results/` | Committed snapshots from the 2026-11-14 run, plus `pip-freeze.txt`. Older runs are in `results/archive/`. |
 | `docs/type-parity.md` | Observed type differences between the row and Arrow paths. |
 | `evidence/datafusion-extra/` | Does `apache-superset[datafusion]` resolve? (It did not when checked, on pin `a131fcb`.) Written by `just check-datafusion-extra`. |
@@ -173,6 +344,9 @@ mv results/bench-large-latest.json results/bench-large-ipc.json
 `just bench-quick` is a short sanity run (100k rows, 2 rounds).
 `just reproduce` runs services, venv, data, tests, parity, both benches, and render.
 
+For the Current PR flag demo, see
+[Reproduce the current-PR demo](#reproduce-the-current-pr-demo) above.
+
 ## Environment
 
 Measured on 2026-11-14 on an Apple M4 (10 cores, 24 GiB RAM), macOS 26.5.2,
@@ -200,7 +374,9 @@ The full `pip freeze` from that run is in [`results/pip-freeze.txt`](results/pip
 ## Results
 
 All numbers below are medians copied from the JSON snapshots. The mechanical
-render is [`results/BENCH.md`](results/BENCH.md).
+render is [`results/BENCH.md`](results/BENCH.md). These are the **November
+prototype** figures (see [What the snapshot measured](#what-the-snapshot-measured));
+do not compare them directly with the Current PR table.
 
 ### Speedup across sizes
 
@@ -271,19 +447,19 @@ includes worker start-up, so these estimates are conservative.
 
 ## Caveats
 
-- **This is a personal prototype, not a Superset PR.** The patch applies to
-  the commit in `SUPERSET_COMMIT` and is documented in `patches/README.md`.
-  Behaviour can still move if this is proposed upstream later.
-- **The figures are from 2026-11-14 on `f81191d`**, on one Apple M4 laptop.
-  The 2026-11-10 snapshot on `a131fcb` (Linux Xeon) is archived; its 1M
+- **This is a personal demo repo.** The November patch in `patches/` applies to
+  the commit in `SUPERSET_COMMIT`. Upstream work lives in apache/superset#46353
+  (SIP-242); see [Upstream status](#upstream-status-2026-12-30).
+- **The November figures are from 2026-11-14 on `f81191d`**, on one Apple M4
+  laptop. The 2026-11-10 snapshot on `a131fcb` (Linux Xeon) is archived; its 1M
   speedups were larger (11.5× / 32× / 44.7×). On this machine the row baseline
   is 1.5–2.2× faster (13.4 / 5.8 / 11.1 s vs 19.9 / 12.8 / 21.5 s), while the
   Arrow path moved less (1.25 / 0.22 / 0.59 s vs 1.73 / 0.40 / 0.48 s).
 - **`adbc_rows` is not a proposed feature.** It separates "use an ADBC driver"
   from "use `from_arrow`". It is often slower than the classic row driver.
 - **10M was skipped**, as above, to stay under a 5 GiB RSS guard.
-- **Single laptop run.** Treat absolute seconds as indicative and compare paths
-  inside one snapshot.
+- **Single laptop / VM runs.** Treat absolute seconds as indicative and compare
+  paths inside one snapshot.
 - **Flight SQL `rows` vs `arrow` are not the same client.** `rows` uses
   `flightsql-dbapi` (the library Superset's DataFusion extra points at) plus
   `DataFusionEngineSpec`. `arrow` / `adbc_rows` use `adbc-driver-flightsql`
@@ -305,6 +481,12 @@ includes worker start-up, so these estimates are conservative.
 
 ## License
 
-The benchmark code in this repository is provided for reproduction and
-discussion. Apache Superset is Apache-2.0 and is not vendored here; it is
-cloned at the pinned commit by `just venv`.
+Copyright 2026 Aldo Escobar.
+
+This repository's own code and documentation are licensed under the
+[Apache License 2.0](LICENSE).
+
+Apache Superset is Apache-2.0 and is not vendored here; it is cloned at the
+pinned commit by `just venv` (or at the Current PR commit for the flag demo).
+Any Superset APIs, names, and third-party libraries remain under their own
+licenses and attribution.

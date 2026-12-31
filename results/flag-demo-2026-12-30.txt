@@ -1,0 +1,25 @@
+Output of scripts/superset_flag_demo.py, 2026-12-30, recorded for
+results/flag-demo.gif. Superset at apache/superset#46353 commit 6c70a4f1,
+local Python install of that commit (DuckDB 2.0.1, adbc-driver-postgresql
+1.13.0, Postgres 17 for metadata and the ingest preview). "same" compares
+both paths' output before timing. Arrow path confirmed used with the flag
+on. Chart timings are Database.get_df only (JSON serialization timed
+separately and not included). The config-loading line and driver shutdown
+warnings after exit are omitted.
+
+database: DuckDB (Arrow test), median of 3 rounds, Arrow path used with flag on: yes
+
+path                                          rows  same  flag off   flag on  speedup
+SQL Lab (API, incl. JSON)                   10,000   yes     0.22s     0.18s     1.2x
+SQL Lab (API, incl. JSON)                  100,000   yes     1.24s     0.77s     1.6x
+Database.get_df (charts, no JSON)           10,000   yes     0.07s     0.03s     2.4x
+Database.get_df (charts, no JSON)          100,000   yes     0.55s     0.08s     6.7x
+Database.get_df (charts, no JSON)        1,000,000   yes     5.74s     0.68s     8.4x
+
+Note: chart timings above are Database.get_df only. df.to_json at 100k rows was 0.14s (flag off) / 0.14s (flag on); not included in the chart path.
+
+Postgres ingest preview (follow-up phase; no Superset flag): psycopg2 + row path vs ADBC + from_arrow
+path                                          rows  same  psycopg2      ADBC  speedup
+Result set -> DataFrame                     10,000   yes     0.05s     0.02s     2.0x
+Result set -> DataFrame                    100,000   yes     0.51s     0.23s     2.2x
+Result set -> DataFrame                  1,000,000   yes     5.55s     2.32s     2.4x

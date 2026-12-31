@@ -1,7 +1,10 @@
 # patches/0001-arrow-native-result-set.patch
 
-Local prototype against apache/superset master `f81191d55eef3e0fa3ae04b1c83d4e474a2a392a`
-(see `../SUPERSET_COMMIT`; master as of 2026-11-14). Not submitted upstream. Apply with:
+Local November 2026 prototype against apache/superset master
+`f81191d55eef3e0fa3ae04b1c83d4e474a2a392a` (see `../SUPERSET_COMMIT`; master as
+of 2026-11-14). Kept here for the harness and type-parity work in this repo.
+Upstream ingest work is [apache/superset#46353](https://github.com/apache/superset/pull/46353)
+(SIP-242); that PR is not this patch file. Apply the local patch with:
 
 ```bash
 git -C <superset checkout at that commit> apply --index patches/0001-arrow-native-result-set.patch
